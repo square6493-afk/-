@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>COLLECTOR PRO.</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        
+        .animate-fade-in-up {
+            animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 pb-32 min-h-screen">
+
+    <!-- 頂部 Header -->
+    <header class="pt-12 pb-6 px-6 md:px-12 max-w-6xl mx-auto flex justify-between items-center">
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 bg-slate-900 rounded-xl flex items-center justify-center shadow-lg shadow-slate-300">
+                <i data-lucide="gem" class="text-white w-5 h-5"></i>
+            </div>
+            <h1 class="text-xl font-black tracking-tighter text-slate-900">COLLECTOR<span class="text-indigo-600">PRO.</span></h1>
+        </div>
+        <div class="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-sm border border-slate-100 relative">
+            <i data-lucide="bell" class="w-5 h-5 text-slate-400"></i>
+            <span class="absolute top-2 right-2 w-2 h-2 bg-rose-500 rounded-full border border-white"></span>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main id="app-content" class="px-6 md:px-12 max-w-6xl mx-auto"></main>
+
+    <!-- 自訂刪除確認彈窗 -->
+    <div id="deleteModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-[2rem] p-8 max-w-sm w-[85%] shadow-2xl transform scale-95 transition-transform duration-300" id="deleteModalContent">
+            <div class="w-16 h-16 bg-red-50 rounded-2xl flex items-center justify-center mb-6 text-red-500 mx-auto">
+                <i data-lucide="trash-2" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-xl font-black text-center mb-2">Delete Item?</h3>
+            <p class="text-slate-500 text-sm text-center mb-8 font-medium leading-relaxed">這項操作無法復原，確定要將它從收藏庫移除嗎？</p>
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="closeModal()" class="py-4 rounded-2xl font-bold bg-slate-50 text-slate-600 hover:bg-slate-100 transition-colors">Cancel</button>
+                <button onclick="confirmDelete()" class="py-4 rounded-2xl font-bold bg-red-500 text-white hover:bg-red-600 transition-colors shadow-lg shadow-red-200">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部導覽列 -->
+    <nav class="fixed bottom-8 left-1/2 -translate-x-1/2 w-[92%] max-w-lg bg-slate-900 shadow-[0_20px_50px_rgba(0,0,0,0.3)] rounded-[2.5rem] px-10 py-4 z-40 border border-slate-800">
+        <div class="flex justify-between items-center" id="nav-container">
+            <!-- 導覽按鈕透過 JS 動態更新狀態 -->
+        </div>
+    </nav>
+
+    <script>
+        // --- 資料狀態初始化 ---
+        const PRESET_CATEGORIES = [
+            "動漫公仔 / 模型", "寶可夢 / 集換式卡牌", "名錶 / 鐘錶", "球鞋 / 服飾",
+            "錢幣 / 郵票", "藝術品 / 畫作", "黑膠 / CD / 實體專輯", "相機 / 鏡頭",
+            "精品包款", "其他"
+        ];
+
+        // 豐富的預設範例資料 (包含不同的購入年份以展示 YTM 年化報酬)
+        const MOCK_DATA = [
+            { id: 'm1', name: 'Rolex Submariner 114060', category: '名錶 / 鐘錶', purchasePrice: 250000, currentValue: 380000, rating: 5, dateAdded: new Date(Date.now() - 3.5 * 365 * 24 * 60 * 60 * 1000).toISOString(), colorStr: 'from-slate-700 to-slate-900' },
+            { id: 'm2', name: '噴火龍 初版 Base Set (PSA 9)', category: '寶可夢 / 集換式卡牌', purchasePrice: 15000, currentValue: 55000, rating: 5, dateAdded: new Date(Date.now() - 5.2 * 365 * 24 * 60 * 60 * 1000).toISOString(), colorStr: 'from-orange-400 to-red-500' },
+            { id: 'm3', name: 'BE@RBRICK 1000% KAWS', category: '動漫公仔 / 模型', purchasePrice: 35000, currentValue: 28000, rating: 3, dateAdded: new Date(Date.now() - 1.5 * 365 * 24 * 60 * 60 * 1000).toISOString(), colorStr: 'from-purple-400 to-fuchsia-500' },
+            { id: 'm4', name: 'Nike Air Jordan 1 Chicago (2015)', category: '球鞋 / 服飾', purchasePrice: 5800, currentValue: 42000, rating: 5, dateAdded: new Date(Date.now() - 8 * 365 * 24 * 60 * 60 * 1000).toISOString(), colorStr: 'from-red-500 to-red-700' },
+            { id: 'm5', name: 'Leica M6 鈦金屬版', category: '相機 / 鏡頭', purchasePrice: 85000, currentValue: 110000, rating: 4, dateAdded: new Date(Date.now() - 2 * 365 * 24 * 60 * 60 * 1000).toISOString(), colorStr: 'from-stone-400 to-stone-600' },
+            { id: 'm6', name: 'Kobe Bryant 新人卡 (BGS 9.5)', category: '其他', purchasePrice: 12000, currentValue: 85000, rating: 5, dateAdded: new Date(Date.now() - 6 * 365 * 24 * 60 * 60 * 1000).toISOString(), colorStr: 'from-yellow-400 to-purple-600' }
+        ];
+
+        let activeTab = 'home';
+        // 如果 localStorage 沒有資料，就載入預設範例
+        let items = JSON.parse(localStorage.getItem('collectionItems'));
+        if (!items || items.length === 0) items = MOCK_DATA;
+        
+        let wishes = JSON.parse(localStorage.getItem('collectionWishes')) || [];
+        let itemToDelete = null;
+
+        // --- STREAMING_CHUNK:Core calculation logic... ---
+        function saveData() {
+            localStorage.setItem('collectionItems', JSON.stringify(items));
+            localStorage.setItem('collectionWishes', JSON.stringify(wishes));
+        }
+
+        function getStats() {
+            const totalCount = items.length;
+            const thirtyDaysAgo = new Date();
+            thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+            const newThisMonth = items.filter(item => new Date(item.dateAdded) >= thirtyDaysAgo).length;
+            const totalValue = items.reduce((sum, item) => sum + (parseFloat(item.currentValue) || 0), 0);
+            const totalCost = items.reduce((sum, item) => sum + (parseFloat(item.purchasePrice) || 0), 0);
+            const profit = totalValue - totalCost;
+            const profitRate = totalCost > 0 ? ((profit / totalCost) * 100).toFixed(1) : 0;
+            
+            // 計算整體投資組合的平均年化報酬率 (Portfolio CAGR / YTM)
+            let totalWeightedYears = 0;
+            items.forEach(item => {
+                const years = (new Date() - new Date(item.dateAdded)) / (1000 * 60 * 60 * 24 * 365.25);
+                const weight = (parseFloat(item.purchasePrice) || 0) / (totalCost || 1);
+                // 避免持有時間過短導致偏差，最少算 1 個月 (1/12 年)
+                totalWeightedYears += Math.max(years, 1/12) * weight; 
+            });
+            
+            let portfolioYTM = 0;
+            if (totalCost > 0 && totalWeightedYears > 0) {
+                portfolioYTM = (Math.pow(totalValue / totalCost, 1 / totalWeightedYears) - 1) * 100;
+            }
+            
+            return { 
+                totalCount, 
+                newThisMonth, 
+                totalValue, 
+                profit, 
+                profitRate: parseFloat(profitRate),
+                portfolioYTM: portfolioYTM.toFixed(1)
+            };
+        }
+
+        function getTopCategories() {
+            const cats = {};
+            items.forEach(i => { cats[i.category] = (cats[i.category] || 0) + 1; });
+            return Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, 3);
+        }
+
+        function calculateGrowth(purchase, current) {
+            if (!purchase || purchase === 0) return { rate: 0, isUp: true, isFlat: true };
+            const rate = ((current - purchase) / purchase) * 100;
+            return { rate: rate.toFixed(1), isUp: rate > 0, isFlat: rate === 0 };
+        }
+
+        // 計算 YTM (到期殖利率/年化報酬率 CAGR)
+        function calculateYTM(purchase, current, dateAdded) {
+            if (!purchase || purchase <= 0 || !current || current <= 0) return { ytm: 0, isUp: true, isFlat: true };
+            
+            const now = new Date();
+            const added = new Date(dateAdded);
+            // 計算持有年數 (精確到小數點)
+            let years = (now - added) / (1000 * 60 * 60 * 24 * 365.25);
+            
+            // 防呆：如果持有時間小於 1 個月 (約 0.083 年)，強制以 1 個月計算，避免年化報酬率衝到天文數字
+            if (years < 1/12) years = 1/12;
+
+            const ytmRate = (Math.pow(current / purchase, 1 / years) - 1) * 100;
+            
+            return {
+                ytm: ytmRate.toFixed(1),
+                isUp: ytmRate > 0,
+                isFlat: ytmRate === 0
+            };
+        }
+
+        function renderStars(count) {
+            let stars = '';
+            for (let i = 0; i < 5; i++) {
+                const colorClass = i < count ? 'text-yellow-400 fill-yellow-400' : 'text-slate-200';
+                stars += `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-star ${colorClass}"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`;
+            }
+            return `<div class="flex">${stars}</div>`;
+        }
+
+        // --- STREAMING_CHUNK:Rendering View Functions... ---
+        function renderHomeTab() {
+            const stats = getStats();
+            const topCategories = getTopCategories();
+
+            let profitClass = 'bg-slate-100 text-slate-500';
+            let profitIcon = 'minus';
+            if (stats.profitRate > 0) { profitClass = 'bg-green-500/20 text-green-300 border border-green-500/30'; profitIcon = 'trending-up'; }
+            else if (stats.profitRate < 0) { profitClass = 'bg-red-500/20 text-red-300 border border-red-500/30'; profitIcon = 'trending-down'; }
+
+            let categoriesHtml = topCategories.map(([name, count]) => `
+                <div class="bg-white p-4 rounded-3xl shadow-sm border border-slate-100 flex justify-between items-center transition-all hover:shadow-md">
+                    <span class="font-bold text-sm truncate pr-2">${name}</span>
+                    <span class="bg-slate-100 text-slate-600 px-3 py-1 rounded-xl text-xs font-black">${count}</span>
+                </div>
+            `).join('');
+            if(categoriesHtml === '') categoriesHtml = `<div class="text-slate-400 text-sm font-medium">尚無分類資料</div>`;
+
+            const html = `
+            <div class="space-y-8 animate-fade-in-up">
+                <section>
+                    <div class="bg-slate-900 text-white rounded-[2.5rem] p-8 shadow-2xl relative overflow-hidden group">
+                        <div class="absolute -right-8 -top-8 w-40 h-40 bg-indigo-500 rounded-full mix-blend-multiply filter blur-2xl opacity-50 transition-transform duration-700 group-hover:scale-150"></div>
+                        <div class="absolute -left-8 -bottom-8 w-40 h-40 bg-rose-500 rounded-full mix-blend-multiply filter blur-2xl opacity-50 transition-transform duration-700 group-hover:scale-150"></div>
+                        
+                        <div class="relative z-10 flex justify-between items-end mb-8">
+                            <div>
+                                <p class="text-slate-400 text-xs font-bold uppercase tracking-[0.2em] mb-1">Total Assets</p>
+                                <h2 class="text-4xl font-black tracking-tighter">$${stats.totalValue.toLocaleString()}</h2>
+                            </div>
+                            <div class="flex flex-col items-end space-y-2">
+                                <div class="px-3 py-1 rounded-full text-xs font-bold flex items-center ${profitClass}" title="總報酬率">
+                                    <i data-lucide="${profitIcon}" class="w-3.5 h-3.5 mr-1"></i>
+                                    ${Math.abs(stats.profitRate)}%
+                                </div>
+                                <div class="px-3 py-1 rounded-full text-[10px] font-black flex items-center bg-indigo-500/20 text-indigo-300 border border-indigo-500/30" title="整體投資組合年化報酬率 (YTM)">
+                                    <i data-lucide="bar-chart-3" class="w-3 h-3 mr-1"></i>
+                                    YTM ${stats.portfolioYTM}%
+                                </div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 border-t border-slate-800 pt-6">
+                            <div>
+                                <p class="text-slate-500 text-[10px] font-bold uppercase tracking-wider mb-1">Total Items</p>
+                                <p class="text-xl font-bold">${stats.totalCount} <span class="text-sm font-medium text-slate-500 ml-1">pcs</span></p>
+                            </div>
+                            <div>
+                                <p class="text-slate-500 text-[10px] font-bold uppercase tracking-wider mb-1">New (30D)</p>
+                                <p class="text-xl font-bold">+${stats.newThisMonth}</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section>
+                    <h3 class="text-xs font-black text-slate-400 uppercase tracking-[0.2em] mb-4 ml-2">Top Categories</h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        ${categoriesHtml}
+                    </div>
+                </section>
+            </div>`;
+            return html;
+        }
+
+        // --- STREAMING_CHUNK:Rendering Gallery View... ---
+        function renderGalleryTab() {
+            let galleryHtml = '';
+            
+            if (items.length === 0) {
+                galleryHtml = `
+                    <div class="text-center py-20 bg-white rounded-[2.5rem] border border-slate-100 border-dashed">
+                        <div class="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <i data-lucide="inbox" class="w-10 h-10 text-slate-300"></i>
+                        </div>
+                        <p class="text-slate-500 font-bold mb-2">庫房目前空空如也</p>
+                        <p class="text-sm text-slate-400 mb-6">趕快把你的寶貝登錄進來吧！</p>
+                        <button onclick="switchTab('add')" class="bg-slate-900 text-white px-6 py-3 rounded-full font-bold text-sm shadow-lg hover:bg-slate-800 transition-colors">
+                            新增第一筆收藏
+                        </button>
+                    </div>`;
+            } else {
+                galleryHtml = `<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">` + 
+                items.map(item => {
+                    const growth = calculateGrowth(item.purchasePrice, item.currentValue);
+                    const ytm = calculateYTM(item.purchasePrice, item.currentValue, item.dateAdded);
+                    
+                    let growthHtml = '';
+                    if (item.purchasePrice > 0 && !growth.isFlat) {
+                        const styleClass = growth.isUp ? 'bg-red-50 text-red-500' : 'bg-green-50 text-green-500';
+                        const iconType = growth.isUp ? 'trending-up' : 'trending-down';
+                        const ytmStyleClass = ytm.isUp ? 'text-red-500' : 'text-green-500';
+                        
+                        growthHtml = `
+                            <div class="flex flex-col items-end">
+                                <div class="flex items-center text-[10px] font-black px-2 py-0.5 rounded-md shadow-sm ${styleClass} mb-1" title="總報酬率">
+                                    <i data-lucide="${iconType}" class="w-3 h-3 mr-0.5"></i> ${growth.rate}%
+                                </div>
+                                <div class="text-[9px] font-bold ${ytmStyleClass}" title="持有期間年化報酬率 (YTM)">
+                                    YTM ${ytm.ytm}%
+                                </div>
+                            </div>`;
+                    }
+
+                    return `
+                    <div class="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden relative group transition-all hover:shadow-xl hover:-translate-y-1">
+                        <button onclick="requestDelete('${item.id}', 'item')" class="absolute top-3 right-3 w-8 h-8 bg-white/90 backdrop-blur flex items-center justify-center rounded-full text-slate-400 hover:text-red-500 hover:bg-red-50 transition-colors z-10 shadow-sm opacity-100 md:opacity-0 group-hover:opacity-100">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                        <div class="h-32 bg-gradient-to-br ${item.colorStr} p-4 flex flex-col justify-between">
+                            <span class="inline-block bg-white/20 backdrop-blur-md text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider self-start border border-white/20">
+                                ${item.category}
+                            </span>
+                        </div>
+                        <div class="p-4">
+                            <h3 class="font-black text-sm mb-1 text-slate-800 line-clamp-1" title="${item.name}">${item.name}</h3>
+                            <div class="mb-3">${renderStars(item.rating)}</div>
+                            <div class="flex justify-between items-end">
+                                <div>
+                                    <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-0.5">Est. Value</p>
+                                    <p class="font-black text-indigo-600">$${item.currentValue.toLocaleString()}</p>
+                                </div>
+                                ${growthHtml}
+                            </div>
+                        </div>
+                    </div>`;
+                }).join('') + `</div>`;
+            }
+
+            return `
+            <div class="space-y-6 animate-fade-in-up">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-black text-slate-900 flex items-center tracking-tighter uppercase">
+                        <div class="mr-3 text-white bg-indigo-600 rounded-2xl p-1.5 shadow-lg shadow-indigo-100"><i data-lucide="layers" class="w-8 h-8"></i></div> 
+                        Collection
+                    </h2>
+                    <span class="text-xs font-bold text-slate-400 bg-slate-200/50 px-3 py-1 rounded-full">${items.length} items</span>
+                </div>
+                ${galleryHtml}
+            </div>`;
+        }
+
+        // --- STREAMING_CHUNK:Rendering Add Form View... ---
+        function renderAddTab() {
+            const catOptions = PRESET_CATEGORIES.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+            
+            // 取得今天的日期作為預設值
+            const today = new Date().toISOString().split('T')[0];
+            
+            return `
+            <div class="max-w-md mx-auto space-y-6 animate-fade-in-up relative">
+                <div class="bg-white rounded-[2.5rem] p-8 shadow-sm border border-slate-100">
+                    <h2 class="text-2xl font-black text-slate-900 mb-8 flex items-center tracking-tighter uppercase">
+                        <div class="mr-3 text-white bg-indigo-600 rounded-2xl p-1.5 shadow-lg shadow-indigo-100"><i data-lucide="plus" class="w-8 h-8"></i></div> 
+                        New Entry
+                    </h2>
+                    <form id="addForm" class="space-y-6">
+                        <div class="space-y-5">
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-3 ml-1">Item Name</label>
+                                <input required id="itemName" type="text" class="w-full p-4 bg-slate-50 border-2 border-transparent focus:border-indigo-100 focus:bg-white rounded-2xl outline-none transition-all font-bold text-slate-800" placeholder="例如：Rolex Submariner" />
+                            </div>
+
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-3 ml-1">Category</label>
+                                <div class="relative">
+                                    <select id="itemCategory" class="w-full p-4 bg-slate-50 border-2 border-transparent focus:border-indigo-100 focus:bg-white rounded-2xl outline-none appearance-none text-slate-800 font-bold">
+                                        ${catOptions}
+                                    </select>
+                                    <i data-lucide="chevron-down" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none w-5 h-5"></i>
+                                </div>
+                                <input type="text" id="itemCustomCategory" class="hidden w-full mt-3 p-4 bg-indigo-50/30 border-2 border-indigo-100 rounded-2xl focus:bg-white outline-none font-bold" placeholder="請輸入自定義分類名稱" />
+                            </div>
+
+                            <!-- 購入日期，用來計算精確的 YTM -->
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-3 ml-1">Purchase Date</label>
+                                <input id="itemDate" type="date" value="${today}" required class="w-full p-4 bg-slate-50 border-2 border-transparent focus:border-indigo-100 focus:bg-white rounded-2xl outline-none font-bold text-slate-800" />
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-3 ml-1">Cost ($)</label>
+                                    <input id="itemCost" type="number" min="0" class="w-full p-4 bg-slate-50 border-2 border-transparent focus:border-indigo-100 focus:bg-white rounded-2xl outline-none font-black" placeholder="0" />
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-3 ml-1">Est. Value ($)</label>
+                                    <input required id="itemMarket" type="number" min="0" class="w-full p-4 bg-slate-50 border-2 border-transparent focus:border-indigo-100 focus:bg-white rounded-2xl outline-none font-black text-indigo-600" placeholder="0" />
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-3 ml-1">Condition Rating (1-5)</label>
+                                <input id="itemRating" type="range" min="1" max="5" value="5" class="w-full accent-indigo-600" />
+                                <div class="flex justify-between text-xs font-bold text-slate-400 mt-2 px-1">
+                                    <span>1 (Poor)</span><span>3 (Good)</span><span>5 (Mint)</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full bg-slate-900 hover:bg-black text-white p-5 rounded-3xl font-black transition-all shadow-xl shadow-slate-200 mt-4 flex items-center justify-center space-x-2 uppercase tracking-widest text-sm">
+                            <i data-lucide="plus" class="w-5 h-5"></i>
+                            <span>Confirm Entry</span>
+                        </button>
+                    </form>
+                </div>
+            </div>`;
+        }
+
+        // --- STREAMING_CHUNK:Rendering Wishlist View... ---
+        function renderWishlistTab() {
+            let listHtml = '';
+            if (wishes.length === 0) {
+                listHtml = `<div class="text-center py-16 text-slate-400 font-bold text-sm bg-white rounded-[2.5rem] border border-slate-100 border-dashed">清單空空如也，有什麼想買的嗎？</div>`;
+            } else {
+                listHtml = `<div class="space-y-4">` + 
+                wishes.map(wish => `
+                    <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex justify-between items-center group transition-all hover:shadow-md">
+                        <div>
+                            <h3 class="font-black text-slate-800">${wish.name}</h3>
+                            <p class="text-indigo-600 font-bold text-sm mt-1">$${wish.targetPrice.toLocaleString()}</p>
+                        </div>
+                        <button onclick="requestDelete('${wish.id}', 'wish')" class="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-red-50 transition-colors">
+                            <i data-lucide="trash-2" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                `).join('') + `</div>`;
+            }
+
+            return `
+            <div class="max-w-md mx-auto space-y-6 animate-fade-in-up">
+                <h2 class="text-2xl font-black text-slate-900 flex items-center tracking-tighter uppercase mb-8">
+                    <div class="mr-3 text-white bg-indigo-600 rounded-2xl p-1.5 shadow-lg shadow-indigo-100"><i data-lucide="bookmark" class="w-8 h-8"></i></div> 
+                    Wishlist
+                </h2>
+                
+                <form id="wishForm" class="flex space-x-3 mb-8">
+                    <div class="flex-1 space-y-3">
+                        <input required id="wishName" type="text" placeholder="目標名稱..." class="w-full p-4 bg-white border-2 border-slate-100 focus:border-indigo-100 rounded-2xl outline-none font-bold text-sm" />
+                        <input required id="wishPrice" type="number" placeholder="目標價格 ($)..." class="w-full p-4 bg-white border-2 border-slate-100 focus:border-indigo-100 rounded-2xl outline-none font-black text-sm" />
+                    </div>
+                    <button type="submit" class="bg-slate-900 text-white p-4 rounded-2xl flex items-center justify-center shadow-lg hover:bg-black transition-colors h-[104px] w-[60px]">
+                        <i data-lucide="plus" class="w-6 h-6"></i>
+                    </button>
+                </form>
+                ${listHtml}
+            </div>`;
+        }
+
+        // --- STREAMING_CHUNK:Event Listeners & Form Handling... ---
+        function bindTabEvents() {
+            if (activeTab === 'add') {
+                const addForm = document.getElementById('addForm');
+                const catSelect = document.getElementById('itemCategory');
+                const customCat = document.getElementById('itemCustomCategory');
+
+                catSelect.addEventListener('change', (e) => {
+                    if (e.target.value === '其他') {
+                        customCat.classList.remove('hidden');
+                        customCat.required = true;
+                    } else {
+                        customCat.classList.add('hidden');
+                        customCat.required = false;
+                    }
+                });
+
+                addForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    
+                    let category = catSelect.value;
+                    if (category === '其他' && customCat.value) category = customCat.value;
+
+                    const colors = [ 'from-blue-400 to-indigo-500', 'from-emerald-400 to-teal-500', 'from-orange-400 to-red-500', 'from-pink-400 to-rose-500', 'from-purple-400 to-fuchsia-500', 'from-amber-400 to-orange-500' ];
+                    const randomColor = colors[Math.floor(Math.random() * colors.length)];
+                    
+                    // 取得使用者填寫的購入日期
+                    const inputDate = document.getElementById('itemDate').value;
+                    const dateAdded = inputDate ? new Date(inputDate).toISOString() : new Date().toISOString();
+
+                    const newItem = {
+                        id: crypto.randomUUID(),
+                        name: document.getElementById('itemName').value,
+                        category: category,
+                        purchasePrice: parseFloat(document.getElementById('itemCost').value) || 0,
+                        currentValue: parseFloat(document.getElementById('itemMarket').value) || 0,
+                        rating: parseInt(document.getElementById('itemRating').value, 10),
+                        dateAdded: dateAdded,
+                        colorStr: randomColor
+                    };
+
+                    items.unshift(newItem);
+                    saveData();
+                    
+                    // 簡單成功提示
+                    const btn = addForm.querySelector('button[type="submit"]');
+                    const originalHTML = btn.innerHTML;
+                    btn.innerHTML = `<i data-lucide="check" class="w-5 h-5"></i><span>Added!</span>`;
+                    btn.classList.replace('bg-slate-900', 'bg-green-500');
+                    lucide.createIcons();
+                    
+                    setTimeout(() => { switchTab('list'); }, 800);
+                });
+            }
+
+            if (activeTab === 'wish') {
+                document.getElementById('wishForm').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const newWish = {
+                        id: crypto.randomUUID(),
+                        name: document.getElementById('wishName').value,
+                        targetPrice: parseFloat(document.getElementById('wishPrice').value) || 0
+                    };
+                    wishes.push(newWish);
+                    saveData();
+                    renderApp();
+                });
+            }
+        }
+
+        // --- STREAMING_CHUNK:Delete Modal Logic... ---
+        function requestDelete(id, type) {
+            itemToDelete = { id, type };
+            const modal = document.getElementById('deleteModal');
+            const content = document.getElementById('deleteModalContent');
+            
+            modal.classList.remove('hidden');
+            // 小延遲以觸發 CSS 動畫
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                content.classList.remove('scale-95');
+                content.classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('deleteModal');
+            const content = document.getElementById('deleteModalContent');
+            
+            modal.classList.add('opacity-0');
+            content.classList.remove('scale-100');
+            content.classList.add('scale-95');
+            
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                itemToDelete = null;
+            }, 300); // 對齊 CSS transition duration
+        }
+
+        function confirmDelete() {
+            if (!itemToDelete) return;
+
+            if (itemToDelete.type === 'item') {
+                items = items.filter(item => item.id !== itemToDelete.id);
+            } else if (itemToDelete.type === 'wish') {
+                wishes = wishes.filter(wish => wish.id !== itemToDelete.id);
+            }
+            
+            saveData();
+            closeModal();
+            renderApp();
+        }
+
+        // --- STREAMING_CHUNK:App Initialization and Navigation... ---
+        function switchTab(tabId) {
+            activeTab = tabId;
+            renderApp();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function renderNav() {
+            const navItems = [
+                { id: 'home', icon: 'home' },
+                { id: 'list', icon: 'layers' },
+                { id: 'add', icon: 'plus-circle' },
+                { id: 'wish', icon: 'bookmark' }
+            ];
+
+            const navHtml = navItems.map(item => {
+                const isActive = activeTab === item.id;
+                const activeClasses = isActive ? 'text-white bg-white/10 scale-110 shadow-inner' : 'text-slate-400 hover:text-white hover:bg-white/5';
+                return `
+                    <button onclick="switchTab('${item.id}')" class="p-3 rounded-2xl transition-all duration-300 ${activeClasses}">
+                        <i data-lucide="${item.icon}" class="w-6 h-6"></i>
+                    </button>
+                `;
+            }).join('');
+            
+            document.getElementById('nav-container').innerHTML = navHtml;
+        }
+
+        function renderApp() {
+            const contentArea = document.getElementById('app-content');
+            
+            if (activeTab === 'home') contentArea.innerHTML = renderHomeTab();
+            else if (activeTab === 'list') contentArea.innerHTML = renderGalleryTab();
+            else if (activeTab === 'add') contentArea.innerHTML = renderAddTab();
+            else if (activeTab === 'wish') contentArea.innerHTML = renderWishlistTab();
+
+            renderNav();
+            bindTabEvents();
+            lucide.createIcons(); // 重新渲染圖示
+        }
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            renderApp();
+        });
+
+    </script>
+</body>
+</html>
